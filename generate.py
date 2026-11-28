@@ -270,7 +270,7 @@ def esc(s): return html.escape(str(s), quote=True)
 
 def links(d):
     l = []
-    if d.get("db"): l.append(f'<a href="{esc(d["db"])}">read in DharmaNexus</a>')
+    if d.get("db"): l.append(f'<a href="{esc(d["db"])}">read in the Dharmamitra DB</a>')
     if d.get("file"): l.append(f'<a href="{esc(d["file"])}">file</a>')
     return (" — " + " · ".join(l)) if l else ""
 
@@ -367,7 +367,7 @@ def main():
         for name, lang, prefix, lname, public in REPOS:
             w = data[name].get(wk)
             if not w: continue
-            repo_ref = f'<a href="{GH}/{name}/tree/{w["commit"]}">{esc(name)}</a>' if public else f"{esc(name)}, links lead to DharmaNexus"
+            repo_ref = f'<a href="{GH}/{name}/tree/{w["commit"]}">{esc(name)}</a>' if public else f"{esc(name)}, links lead to the Dharmamitra DB"
             h.append(f'<h3>{esc(lname)} <span class="small">({repo_ref})</span></h3>')
             h.append(render_lang(lname, w))
         sec.append("\n".join(h))
@@ -375,12 +375,7 @@ def main():
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dharmamitra data updates</title><style>{CSS}</style></head><body>
 <h1>Dharmamitra data updates</h1>
-<p>Changes to the text corpora behind <a href="https://dharmamitra.org/nexus">DharmaNexus</a> and Dharmamitra:
-Sanskrit, Tibetan, Chinese and Pali. Activity is bundled by week (Monday to Sunday, UTC), newest first.
-For each week we list editions added, texts whose wording or segmentation was revised, texts removed,
-catalogue and metadata updates, and machine-translation updates. Links lead to the text in DharmaNexus and to the
-data file in the public repositories (<a href="{GH}/dharmanexus-sanskrit">Sanskrit</a>,
-<a href="{GH}/dharmanexus-chinese">Chinese</a>, <a href="{GH}/dharmanexus-pali">Pali</a>).</p>
+<p>Changes to the text corpora of the <a href="https://dharmamitra.org">Dharmamitra DB</a>: Sanskrit, Tibetan, Chinese and Pali.</p>
 {pulse}
 <p class="small">Generated {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC from the repository histories.
 Machine-readable: <a href="data/updates.json">data/updates.json</a>.

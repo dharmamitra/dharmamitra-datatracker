@@ -37,4 +37,11 @@ Each week is compared with the end of the previous active week:
 
 For new texts, the bibliographic edition is taken from the catalogue entry.
 
+**Updates run by themselves.** The GitHub Actions workflow `.github/workflows/update.yml` checks every 30 minutes whether a data repository has new commits; it also runs once a new week has begun. If either is the case, it regenerates the log and pushes it, and GitHub Pages republishes the page.
+
+- Completed weeks are stored in `data/updates.json` and reused. Only the latest week is recomputed, so a run takes a few minutes.
+- The private Tibetan repository is read with a read-only deploy key (repository secret `TIBETAN_DEPLOY_KEY`).
+- To regenerate by hand, open **Actions → Update data log → Run workflow** and tick **force**.
+- To rebuild the whole history locally: `python3 generate.py --full`.
+
 To add a short summary to a week, write an HTML fragment to `notes/<YYYY-Www>.html`, e.g. `notes/2026-W48.html`.

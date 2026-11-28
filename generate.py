@@ -2,8 +2,10 @@
 """Build the Dharmamitra data-update log (index.html + data/updates.json) from the git history of the
 DharmaNexus data repositories. Activity is bundled per ISO week (Monday-Sunday, UTC).
 
-usage: generate.py [--repos-dir DIR] [--no-fetch]
-  DIR holds local clones named dharmanexus-<lang> (default: ~/data). Each is fetched first unless --no-fetch.
+usage: generate.py [--repos-dir DIR] [--no-fetch] [--full]
+  DIR holds clones named dharmanexus-<lang> (default: ~/data); blobless clones are enough. Each is fetched first unless
+  --no-fetch. By default the weeks already stored in data/updates.json are kept and only the latest stored week and
+  newer ones are recomputed (--full recomputes everything).
 Hand-written notes for a week go in notes/<YYYY-Www>.html (an HTML fragment shown at the top of that week).
 """
 import argparse, datetime as dt, html, json, os, re, subprocess, collections
@@ -20,7 +22,9 @@ DB = "https://dharmamitra.org/nexus/db"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 BIG = 40          # a week with more changed texts than this gets an automatic summary by category
 LIST_MAX = 200    # longest list printed per section
-JSON_MAX = 2000   # longer lists are stored as counts by category in data/updates.json
+JSON_MAX = 200    # items stored per list in data/updates.json (full counts and counts by category are always stored)
+IDS_MAX = 30      # text ids stored per metadata group
+FORMAT = 2
 FIELD_GROUPS = [
     ("titles", {"displayName", "uniformtitle", "title"}),
     ("authors and attributions", {"author", "authors", "author_id"}),
@@ -107,12 +111,24 @@ def diff(repo, a, b):
 def stem(path): return os.path.splitext(os.path.basename(path))[0]
 
 
-def analyse(name, lang, prefix, lname, public, repo):
+def pack_list(items):
+    return items[:JSON_MAX]
+
+
+def analyse(name, lang, prefix, lname, public, repo, stored=None):
+    """Weekly records for one repository. `stored`: weeks kept from an earlier run; everything from the latest stored
+    week on is recomputed, earlier weeks are reused as they are."""
     br = default_branch(repo)
     log = [l.split(" ", 1) for l in git(repo, "log", "--first-parent", "--format=%H %ct", br).splitlines()]
     weeks = collections.OrderedDict()
     for sha, ts in reversed(log): weeks.setdefault(week_of(ts), []).append(sha)
     out, base = {}, EMPTY_TREE
+    if stored:
+        on_branch = {sha for sha, _ in log}
+        keep = sorted(stored)[:-1]                     # the latest stored week may have grown: recompute it
+        if keep and all(stored[w]["commit"] in on_branch for w in keep):
+            out = {w: stored[w] for w in keep}; base = stored[keep[-1]]["commit"]
+            weeks = collections.OrderedDict((w, v) for w, v in weeks.items() if w > keep[-1])
     for wk, shas in weeks.items():
         head = shas[-1]
         files = diff(repo, base, head)
@@ -146,15 +162,17 @@ def analyse(name, lang, prefix, lname, public, repo):
             if public and cat is c1: d["file"] = f"{GH}/{name}/blob/{head}/segments/{tid}.json"
             if cat is c1: d["db"] = f"{DB}/{lang}/{tid}/text"
             return d
+        lists = {"added": [item(t, c1) for t in sorted(added)], "removed": [item(t, c0) for t in sorted(removed)],
+                 "revised": [item(t, c1) for t in sorted(revised)]}
+        meta_all = set().union(*fields.values()) if fields else set()
         out[wk] = {
-            "commit": head, "commits": len(shas),
-            "added": [item(t, c1) for t in sorted(added)],
-            "removed": [item(t, c0) for t in sorted(removed)],
-            "revised": [item(t, c1) for t in sorted(revised)],
-            "metadata": {g: sorted(v) for g, v in fields.items()},
-            "catalog_added": sorted(cat_added), "catalog_removed": sorted(cat_removed),
+            "commit": head, "commits": len(shas), "first": base == EMPTY_TREE,
+            "n": {**{k: len(v) for k, v in lists.items()}, "metadata_texts": len(meta_all),
+                  "catalog_added": len(cat_added), "catalog_removed": len(cat_removed)},
+            "by_category": {k: dict(collections.Counter(i.get("category") or "uncategorised" for i in v)) for k, v in lists.items() if v},
+            **{k: pack_list(v) for k, v in lists.items()},
+            "metadata": {g: {"count": len(v), "ids": sorted(v)[:IDS_MAX]} for g, v in fields.items()},
             "translations": dict(trans),
-            "first": base == EMPTY_TREE,
         }
         base = head
     return out
@@ -166,9 +184,9 @@ KINDS = [("added", "Texts added", "--series-1"), ("revised", "Texts revised or r
 
 
 def counts(w):
-    meta = set().union(*w["metadata"].values()) if w["metadata"] else set()
-    return {"added": len(w["added"]), "revised": len(w["revised"]) + len(w["removed"]),
-            "metadata": len(meta), "translations": sum(w["translations"].values())}
+    n = w["n"]
+    return {"added": n["added"], "revised": n["revised"] + n["removed"], "metadata": n["metadata_texts"],
+            "translations": sum(w["translations"].values())}
 
 
 def damp(n):
@@ -268,10 +286,10 @@ def li_text(d, verb=None):
     return f'<li>{esc(d["title"])} <span class="small">[{esc(d["id"])}]</span>{ed}{links(d)}</li>'
 
 
-def section(label, items, fmt):
-    if not items: return ""
-    n = len(items); body = "\n".join(fmt(x) for x in items[:LIST_MAX])
-    more = f'<li class="small">… and {n - LIST_MAX} more</li>' if n > LIST_MAX else ""
+def section(label, items, fmt, n):
+    if not n: return ""
+    body = "\n".join(fmt(x) for x in items[:LIST_MAX])
+    more = f'<li class="small">… and {n - min(len(items), LIST_MAX):,} more</li>' if n > min(len(items), LIST_MAX) else ""
     if n <= 12: return f"<p>{label} ({n}):</p><ul>{body}{more}</ul>"
     return f"<details><summary>{label} ({n})</summary><ul>{body}{more}</ul></details>"
 
@@ -279,36 +297,37 @@ def section(label, items, fmt):
 def pl(n): return "text" if n == 1 else "texts"
 
 
-def by_category(items):
-    c = collections.Counter(x.get("category") or "uncategorised" for x in items)
+def by_category(bc):
+    c = collections.Counter(bc or {})
     return ", ".join(f"{esc(k)}: {v}" for k, v in c.most_common(12)) + (", …" if len(c) > 12 else "")
 
 
 def render_lang(lname, w):
     parts = []
     a, r, v = w["added"], w["removed"], w["revised"]
+    n, bc = w["n"], w.get("by_category", {})
     if w["first"]:
-        parts.append(f"<p>Initial publication of the {esc(lname)} corpus: {len(a)} texts.</p>")
-        if a: parts.append(f'<p class="small">By category: {by_category(a)}</p>')
+        parts.append(f"<p>Initial publication of the {esc(lname)} corpus: {n['added']:,} texts.</p>")
+        if n["added"]: parts.append(f'<p class="small">By category: {by_category(bc.get("added"))}</p>')
         return "\n".join(parts)
-    if len(a) + len(r) + len(v) > BIG:
+    if n["added"] + n["removed"] + n["revised"] > BIG:
         s = []
-        if a: s.append(f"{len(a)} {pl(len(a))} added ({by_category(a)})")
-        if v: s.append(f"{len(v)} {pl(len(v))} revised ({by_category(v)})")
-        if r: s.append(f"{len(r)} {pl(len(r))} removed")
+        if n["added"]: s.append(f"{n['added']:,} {pl(n['added'])} added ({by_category(bc.get('added'))})")
+        if n["revised"]: s.append(f"{n['revised']:,} {pl(n['revised'])} revised ({by_category(bc.get('revised'))})")
+        if n["removed"]: s.append(f"{n['removed']:,} {pl(n['removed'])} removed")
         parts.append(f'<p class="small">Summary: {"; ".join(s)}.</p>')
-    parts.append(section("Editions added", a, li_text))
-    parts.append(section("Texts revised (text or segmentation changed)", v, li_text))
-    parts.append(section("Texts removed", r, lambda d: f'<li>{esc(d["title"])} <span class="small">[{esc(d["id"])}]</span></li>'))
+    parts.append(section("Editions added", a, li_text, n["added"]))
+    parts.append(section("Texts revised (text or segmentation changed)", v, li_text, n["revised"]))
+    parts.append(section("Texts removed", r, lambda d: f'<li>{esc(d["title"])} <span class="small">[{esc(d["id"])}]</span></li>', n["removed"]))
     md = w["metadata"]
     if md:
         rows = []
-        for g, ids in sorted(md.items(), key=lambda kv: -len(kv[1])):
-            sample = ", ".join(esc(i) for i in ids[:30]) + (f", … ({len(ids) - 30} more)" if len(ids) > 30 else "")
-            rows.append(f"<li>{esc(g)}: {len(ids)} {pl(len(ids))} <details><summary class=\"small\">which</summary><span class=\"small\">{sample}</span></details></li>")
+        for g, m in sorted(md.items(), key=lambda kv: -kv[1]["count"]):
+            sample = ", ".join(esc(i) for i in m["ids"]) + (f", … ({m['count'] - len(m['ids']):,} more)" if m["count"] > len(m["ids"]) else "")
+            rows.append(f"<li>{esc(g)}: {m['count']:,} {pl(m['count'])} <details><summary class=\"small\">which</summary><span class=\"small\">{sample}</span></details></li>")
         parts.append("<p>Catalogue / metadata updates:</p><ul>" + "".join(rows) + "</ul>")
-    if w["catalog_added"] or w["catalog_removed"]:
-        parts.append(f'<p class="small">Catalogue entries added without text: {len(w["catalog_added"])}; removed: {len(w["catalog_removed"])}.</p>')
+    if n["catalog_added"] or n["catalog_removed"]:
+        parts.append(f'<p class="small">Catalogue entries added without text: {n["catalog_added"]:,}; removed: {n["catalog_removed"]:,}.</p>')
     t = w["translations"]
     if t:
         parts.append(f'<p>Machine translations: {t.get("A", 0)} files added, {t.get("M", 0)} updated, {t.get("D", 0)} removed.</p>')
@@ -320,25 +339,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repos-dir", default=os.path.expanduser("~/data"))
     ap.add_argument("--no-fetch", action="store_true")
+    ap.add_argument("--full", action="store_true")
     args = ap.parse_args()
+    path = os.path.join(HERE, "data", "updates.json")
+    old = {}
+    if not args.full and os.path.exists(path):
+        try:
+            old = json.load(open(path))
+            if old.get("format") != FORMAT: old = {}
+        except ValueError: old = {}
     data = {}
     for name, lang, prefix, lname, public in REPOS:
         repo = os.path.join(args.repos_dir, name)
         if not args.no_fetch: subprocess.run(["git", "-C", repo, "fetch", "-q", "origin"], check=True)
-        data[name] = analyse(name, lang, prefix, lname, public, repo)
+        data[name] = analyse(name, lang, prefix, lname, public, repo, old.get("repos", {}).get(name))
         print(name, len(data[name]), "weeks", flush=True)
-    os.makedirs(os.path.join(HERE, "data"), exist_ok=True)
-    slim = {}
-    for name, ws in data.items():
-        slim[name] = {}
-        for wk, w in ws.items():
-            x = dict(w)
-            for k in ("added", "revised", "removed"):
-                if len(w[k]) > JSON_MAX:
-                    x[k] = {"count": len(w[k]), "by_category": dict(collections.Counter(i.get("category") or "uncategorised" for i in w[k]))}
-            x["metadata"] = {g: (ids if len(ids) <= JSON_MAX else {"count": len(ids)}) for g, ids in w["metadata"].items()}
-            slim[name][wk] = x
-    json.dump(slim, open(os.path.join(HERE, "data", "updates.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    today = dt.datetime.now(dt.timezone.utc).date()
+    json.dump({"format": FORMAT, "generated_week": f"{today.isocalendar()[0]}-W{today.isocalendar()[1]:02d}",
+               "heads": {name: max(ws.items())[1]["commit"] for name, ws in data.items() if ws}, "repos": data},
+              open(path, "w"), ensure_ascii=False, separators=(",", ":"))
 
     weeks = sorted({w for d in data.values() for w in d}, reverse=True)
     pulse = activity_charts(data)

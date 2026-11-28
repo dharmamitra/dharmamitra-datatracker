@@ -41,6 +41,7 @@ For new texts, the bibliographic edition is taken from the catalogue entry.
 
 - Completed weeks are stored in `data/updates.json` and reused. Only the latest week is recomputed, so a run takes a few minutes.
 - The private Tibetan repository is read with a read-only deploy key (repository secret `TIBETAN_DEPLOY_KEY`).
+- A push that changes `notes/`, the generator or the workflow regenerates the page right away.
 - To regenerate by hand, open **Actions → Update data log → Run workflow** and tick **force**.
 - To rebuild the whole history locally: `python3 generate.py --full`.
 

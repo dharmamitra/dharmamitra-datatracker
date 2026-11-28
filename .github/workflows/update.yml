@@ -8,6 +8,9 @@ on:
         description: "Regenerate even if nothing changed"
         type: boolean
         default: false
+  push:
+    branches: [main]
+    paths: ["notes/**", "generate.py", "ci/**", ".github/workflows/update.yml"]
   repository_dispatch:
     types: [data-updated]
 permissions:
@@ -24,5 +27,5 @@ jobs:
       - name: Regenerate and publish
         env:
           TIBETAN_DEPLOY_KEY: ${{ secrets.TIBETAN_DEPLOY_KEY }}
-          FORCE: ${{ inputs.force }}
+          FORCE: ${{ github.event_name == 'push' || inputs.force }}
         run: ci/update.sh

@@ -389,7 +389,8 @@ data file in the public repositories (<a href="{GH}/dharmanexus-sanskrit">Sanskr
 <a href="{GH}/dharmanexus-chinese">Chinese</a>, <a href="{GH}/dharmanexus-pali">Pali</a>).</p>
 {pulse}
 <p class="small">Generated {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC from the repository histories.
-Machine-readable: <a href="data/updates.json">data/updates.json</a>.</p>
+Machine-readable: <a href="data/updates.json">data/updates.json</a>.
+Source of this page: <a href="{GH}/dharmamitra-datatracker">dharmamitra-datatracker</a>.</p>
 {chr(10).join(sec)}
 </body></html>
 """

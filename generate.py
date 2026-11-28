@@ -246,10 +246,6 @@ def activity_charts(data):
     table = ("<details><summary class=\"small\">Monthly numbers as a table</summary><table><tr><th>Month</th>" +
              "".join(f"<th>{esc(nm)}</th>" for _, nm, _ in KINDS) + "</tr>" + rows + "</table></details>")
     return f"""<div class="viz-root"><h2 style="border:0">Activity</h2>
-<p class="small">Each bar stacks the kinds of change in a period. Heights are logarithmic per kind (1, 10, 100, 1,000 …
-changed items add 1, 2, 3, 4 … units), so a bulk catalogue pass over thousands of files shows as a large bar
-without dwarfing a week in which a few new editions were added. Hover a bar for exact numbers. The initial publication
-of each corpus is left out.</p>
 <div class="legend">{legend}</div>
 <h3>Weekly, last 52 weeks</h3>{svg_bars(weeks_l, "Weekly activity, last 52 weeks", 4)}
 <h3>Monthly, since {esc(months[0][0]) if months else ""}</h3>{svg_bars(months, "Monthly activity", 2)}

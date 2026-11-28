@@ -257,18 +257,16 @@ of each corpus is left out.</p>
 
 
 # ---------------------------------------------------------------- rendering
-CSS = """body{font-family:Georgia,serif;max-width:60rem;margin:2rem auto;padding:0 1rem;line-height:1.45;color:#222}
+CSS = """body{font-family:Georgia,serif;max-width:60rem;margin:2rem auto;padding:0 1rem;line-height:1.45;color:#000;background:#fff}
 h1{font-size:1.6rem}h2{border-top:1px solid #ccc;padding-top:1rem;font-size:1.25rem}h3{font-size:1.05rem;margin-bottom:.3rem}
-ul{margin-top:.2rem}li{margin:.15rem 0}.ed{color:#555}.small{font-size:.9rem;color:#555}details{margin:.3rem 0}
+ul{margin-top:.2rem}li{margin:.15rem 0}.ed{color:#000}.small{font-size:.9rem;color:#000}details{margin:.3rem 0}
 summary{cursor:pointer}
-.viz-root{--surface-1:#fcfcfb;--text-secondary:#52514e;--grid:#d9d8d4;--series-1:#2a78d6;--series-2:#eb6834;--series-3:#1baf7a;--series-4:#eda100}
-@media (prefers-color-scheme: dark){body{background:#1a1a19;color:#f0efec}a{color:#7fb0ef}.note{background:#262624}
-.viz-root{--surface-1:#1a1a19;--text-secondary:#c3c2b7;--grid:#3a3a38;--series-1:#3987e5;--series-2:#d95926;--series-3:#199e70;--series-4:#c98500}}
+.viz-root{--surface-1:#fff;--text-secondary:#000;--grid:#d9d8d4;--series-1:#2a78d6;--series-2:#eb6834;--series-3:#1baf7a;--series-4:#eda100}
 .pulse{width:100%;height:auto;display:block}.pulse .tick{font-size:11px;fill:var(--text-secondary);font-family:sans-serif}
 .pulse .base{stroke:var(--grid);stroke-width:1}.pulse g:hover rect[fill^="var"]{opacity:.8}
 .legend{font-size:.9rem;color:var(--text-secondary)}.key{margin-right:1.2rem;white-space:nowrap}
 .key i{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
-table{border-collapse:collapse;font-size:.85rem}td,th{padding:.15rem .6rem;text-align:right;border-bottom:1px solid var(--grid)}td:first-child,th:first-child{text-align:left}.note{background:#f6f6f0;border-left:3px solid #bba;padding:.4rem .8rem}a{color:#1a4f8b}"""
+table{border-collapse:collapse;font-size:.85rem}td,th{padding:.15rem .6rem;text-align:right;border-bottom:1px solid var(--grid)}td:first-child,th:first-child{text-align:left}.note{border-left:3px solid #000;padding:.1rem .8rem}a{color:#000}"""
 
 
 def esc(s): return html.escape(str(s), quote=True)
